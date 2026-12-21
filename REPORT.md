@@ -8,23 +8,25 @@
 Проверям, что контейнеры запущены.
 
 
-docker compose ps
+`docker compose ps`
 
-
-(base) irinauvarova@Mac artifactory-lab-students % docker compose ps
+```
+irinauvarova@Mac artifactory-lab-students % docker compose ps
 NAME                   IMAGE                                                   COMMAND                  SERVICE       CREATED          STATUS                    PORTS
 artifactory            releases-docker.jfrog.io/jfrog/artifactory-oss:latest   "/usr/local/bin/fips…"   artifactory   12 minutes ago   Up 12 minutes (healthy)   0.0.0.0:8081-8082->8081-8082/tcp, [::]:8081-8082->8081-8082/tcp
-artifactory-postgres   postgres:16-alpine                                      "docker-entrypoint.s…"   postgres      12 minutes ago   Up 12 minutes (healthy)   5432/tcp
-(base) irinauvarova@Mac artifactory-lab-students % 
+artifactory-postgres   postgres:16-alpine                                      "docker-entrypoint.s…"   postgres      12 minutes ago   Up 12 minutes (healthy)   5432/tcp 
+```
 
 ## Задание 2
 Ожидание готовности запуска Artifactory, проверка через health-endpoint.
 
-(base) irinauvarova@Mac artifactory-lab-students % curl -o /dev/null -w "%{http_code}\n" http://localhost:8082/ui/
+```
+irinauvarova@Mac artifactory-lab-students % curl -o /dev/null -w "%{http_code}\n" http://localhost:8082/ui/
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
 100  24853   0  24853   0      0 686.0k      0                              0
 200
+```
 
 ## Задание 3
 
@@ -37,6 +39,7 @@ artifactory-postgres   postgres:16-alpine                                      "
 ## Задание 5
 Список репозиториев через командную строку.
 
+```
 (base) irinauvarova@Mac artifactory-lab-students % curl -u admin: мой пароль http://localhost:8081/artifactory/api/repositories 
 [ {
   "key" : "example-repo-local",
@@ -51,20 +54,24 @@ artifactory-postgres   postgres:16-alpine                                      "
   "url" : "http://localhost:8081/artifactory/myapp-local",
   "packageType" : "Generic"
 } ]%                    
+```
 
 ## Задание 6
 
 Собираем приложение и архив. 
 
+```
 (base) irinauvarova@Mac task06-build-app % ls -la myapp-1.0.0.tar.gz
 -rw-r--r--  1 irinauvarova  staff  213 21 дек.  14:39 myapp-1.0.0.tar.gz
 (base) irinauvarova@Mac task06-build-app % tar -tzf myapp-1.0.0.tar.gz
 ./
 ./VERSION
 ./main.py
+```
 
 ## Задание 7
 
+```
 (base) irinauvarova@Mac task07-upload % chmod +x upload.sh
 ./upload.sh
 {
@@ -85,6 +92,7 @@ artifactory-postgres   postgres:16-alpine                                      "
   },
   "uri" : "http://localhost:8081/artifactory/myapp-local/myapp/1.0.0/myapp-1.0.0.tar.gz"
 }
+```
 
 ## Задание 8
 Смотрим на опубликованный файл в интерфейсе. 
@@ -95,17 +103,21 @@ artifactory-postgres   postgres:16-alpine                                      "
 
 Скачиваем файл обратно из репозитория.
 
+```
 (base) irinauvarova@Mac task09-download % ls -la myapp-1.0.0.tar.gz
 -rw-r--r--  1 irinauvarova  staff  213 21 дек.  14:59 myapp-1.0.0.tar.gz
+```
 
 ## Задание 10
 Сравниваем, что файлы одинаковые. 
 
+```
  \
   http://localhost:8081/artifactory/api/storage/myapp-local/myapp/1.0.0/myapp-1.0.0.tar.gz \
   | grep sha256
     "sha256" : "94cca9613714de5cd77896b8eb858e53aaf538bc57475feb060bfdc73e1dc0d3"
     "sha256" : "94cca9613714de5cd77896b8eb858e53aaf538bc57475feb060bfdc73e1dc0d3"
+```
 
 ## Задание 11
 
@@ -115,8 +127,10 @@ artifactory-postgres   postgres:16-alpine                                      "
 
 
 ## Задание 12
+
 Запрашиваем паспорт артефакта. 
 
+```
 irinauvarova@Mac task12-file-info % curl -s -u admin:____ \
   http://localhost:8081/artifactory/api/storage/myapp-local/myapp/1.0.0/myapp-1.0.0.tar.gz
 {
@@ -140,17 +154,21 @@ irinauvarova@Mac task12-file-info % curl -s -u admin:____ \
   },
   "uri" : "http://localhost:8081/artifactory/api/storage/myapp-local/myapp/1.0.0/myapp-1.0.0.tar.gz"
 }
+```
 
 ## Задание 13
 
+```
 (base) irinauvarova@Mac task13-pipe % chmod +x info.sh
 ./info.sh
 94cca9613714de5cd77896b8eb858e53aaf538bc57475feb060bfdc73e1dc0d3
+```
 
 ## Задание 14
 
 Проверка файла во время загрузки.
 
+```
 irinauvarova@Mac task14-checksum % chmod +x checked-upload.sh                                          
 ./checked-upload.sh
 {
@@ -172,8 +190,9 @@ irinauvarova@Mac task14-checksum % chmod +x checked-upload.sh
   "uri" : "http://localhost:8081/artifactory/myapp-local/myapp/1.0.1-checked/myapp-1.0.1.tar.gz"
 }
 HTTP-код: 201
+```
 
-
+```
 (base) irinauvarova@Mac task14-checksum % chmod +x checked-upload.sh
 ./checked-upload.sh
 {
@@ -183,17 +202,20 @@ HTTP-код: 201
   } ]
 }
 HTTP-код: 409
+```
 
-
+```
 irinauvarova@Mac task14-checksum % curl -s -u admin:______ \
   http://localhost:8081/artifactory/api/storage/myapp-local/myapp/1.0.1-checked/myapp-1.0.1.tar.gz \
   | grep sha256 | sort -u
     "sha256" : "1f05721822e3b599974d145dbdb67f3858d19265fae738d03a1ba0b94d4fe181"
+```
 
 ## Задание 15
 
 Ищем артефакты запросом на языке AQL.
 
+```
 (base) irinauvarova@Mac task15-aql % curl -s -u admin:____ -X POST \
   -H "Content-Type: text/plain" \
   -d 'items.find({"repo": "myapp-local", "path": {"$match": "myapp/1.0.0*"}})' \
@@ -218,3 +240,4 @@ irinauvarova@Mac task14-checksum % curl -s -u admin:______ \
   "total" : 1
 }
 }
+```
