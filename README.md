@@ -1,4 +1,5 @@
 # Лабораторная работа: JFrog Artifactory
+
 <details>
   <summary>Текст задания</summary>
 
@@ -135,7 +136,9 @@ cd artifactory-lab-students
 
 </details>
 
-## Отчёт по лабораторной работе
+<details>
+  <summary>ДЗ 1</summary>
+
 
 ## Задание 1
 Проверям, что контейнеры запущены.
@@ -374,3 +377,244 @@ irinauvarova@Mac task14-checksum % curl -s -u admin:______ \
 }
 }
 ```
+
+</details>
+
+
+<details>
+  <summary>ДЗ 2</summary>
+
+## Pro 1. Retention: чистка старых версий
+Что делаем: скрипт, который оставляет только 2 последние версии myapp, остальные удаляет.
+
+Добавила ещё версий, проверка:
+
+```
+irinauvarova@Mac task06-build-app % curl -s -u admin:4467844Ira \
+  http://localhost:8081/artifactory/api/storage/myapp-local/myapp/ | grep uri
+    "uri" : "/1.0.0",
+    "uri" : "/1.0.1",
+    "uri" : "/1.0.1-checked",
+    "uri" : "/1.0.2",
+    "uri" : "/1.0.3",
+    "uri" : "/1.0.4",
+  "uri" : "http://localhost:8081/artifactory/api/storage/myapp-local/myapp"
+
+```
+```
+(base) irinauvarova@Mac pro01-cleanup % chmod +x cleanup.sh
+./cleanup.sh
+Найдено версий: 6, оставляем последние 2
+Удалено: 1.0.0
+Удалено: 1.0.1
+Удалено: 1.0.1-checked
+Удалено: 1.0.2
+```
+
+```
+(base) irinauvarova@Mac pro01-cleanup % curl -s -u admin:_____ \
+  http://localhost:8081/artifactory/api/storage/myapp-local/myapp/ | grep uri
+    "uri" : "/1.0.3",
+    "uri" : "/1.0.4",
+  "uri" : "http://localhost:8081/artifactory/api/storage/myapp-local/myapp"
+```
+
+## Pro 2. publish.sh — настоящий скрипт публикации
+Что делаем: собираем в один скрипт всё, что делали руками в заданиях 6–14: упаковка, загрузка, проверка результата.
+
+
+Скрипт:
+```
+#!/usr/bin/env bash
+# publish.sh — упаковка и публикация артефакта с проверкой результата
+# Использование: ./publish.sh <версия>
+set -euo pipefail
+
+VERSION="${1:?Использование: ./publish.sh <версия>}"
+PASSWORD="4467844Ira"   # ВПИШИТЕ пароль
+REPO="myapp-local"
+ART_URL="http://localhost:8081/artifactory"
+ART_NAME="myapp-$VERSION.tar.gz"
+
+# 1. Упаковка каталога myapp в архив $ART_NAME (как в задании 6)
+tar -czf "$ART_NAME" -C myapp .
+
+# 2. Загружаем и запоминаем HTTP-код ответа
+CODE=$(curl -s -u "admin:$PASSWORD" -o /dev/null -w "%{http_code}" \
+  -T "$ART_NAME" \
+  "$ART_URL/$REPO/myapp/$VERSION/$ART_NAME")
+
+# 3. Код успешной загрузки — 201 (Created)
+if [[ "$CODE" == "201" ]]; then
+  echo "Опубликовано: $REPO/myapp/$VERSION/$ART_NAME"
+else
+  echo "Ошибка публикации: HTTP $CODE" >&2
+  exit 1
+fi
+
+```
+
+Результат:
+
+``` (base) irinauvarova@Mac task06-build-app % chmod +x publish.sh
+./publish.sh 1.1.0
+Опубликовано: myapp-local/myapp/1.1.0/myapp-1.1.0.tar.gz
+
+```
+
+## Pro 3. deploy.sh — скрипт деплоя
+Что делаем: вторую половину пайплайна. Сервер сам находит в Artifactory последнюю версию и разворачивает её.
+
+Скрипт: 
+
+```
+#!/usr/bin/env bash
+# deploy.sh — находит последнюю версию myapp и распаковывает в deploy/
+set -euo pipefail
+
+PASSWORD="4467844Ira"   # ВПИШИТЕ пароль
+REPO="myapp-local"
+ART_URL="http://localhost:8081/artifactory"
+
+versions=$(curl -fsS -u "admin:$PASSWORD" "$ART_URL/api/storage/$REPO/myapp/" \
+  | grep -o '"uri" : "/[^"]*"' \
+  | sed 's#"uri" : "/##; s#"##' \
+  | sort -V)
+
+# 1. ВПИШИТЕ: как взять последнюю строку списка:
+latest=$(echo "$versions" | tail -n 1)
+echo "Последняя версия: $latest"
+
+file="myapp-$latest.tar.gz"
+curl -fsS -u "admin:$PASSWORD" -o "/tmp/$file" \
+  "$ART_URL/$REPO/myapp/$latest/$file"
+
+rm -rf deploy && mkdir deploy
+# 2. ВПИШИТЕ команду распаковки /tmp/$file в каталог deploy:
+
+tar -xzf "/tmp/$file" -C deploy
+
+echo "Развёрнута версия: $(cat deploy/VERSION)"
+```
+Проверка: 
+```
+(base) irinauvarova@Mac pro03-deploy % chmod +x deploy.sh                                              
+./deploy.sh
+Последняя версия: 1.1.0
+Развёрнута версия: 1.1.0
+```
+
+## Pro 4. Права доступа
+Что делаем: создаём пользователя developer, которому можно публиковать, но нельзя удалять, и проверяем, что ограничение работает.
+
+```
+(base) irinauvarova@Mac artifactory-lab-students % echo "test" > test.txt
+curl -u developer:59396Iii! -T test.txt \
+  -w "\nHTTP-код: %{http_code}\n" \
+  http://localhost:8081/artifactory/myapp-local/developer-test/test.txt
+{
+  "repo" : "myapp-local",
+  "path" : "/developer-test/test.txt",
+  "created" : "2026-12-21T18:20:11.995Z",
+  "createdBy" : "developer",
+  "downloadUri" : "http://localhost:8081/artifactory/myapp-local/developer-test/test.txt",
+  "mimeType" : "text/plain",
+  "size" : "5",
+  "checksums" : {
+    "sha1" : "4e1243bd22c66e76c2ba9eddc1f91394e57f9f83",
+    "md5" : "d8e8fca2dc0f896fd7cb4cb0031ba249",
+    "sha256" : "f2ca1bb6c7e907d06dafe4687e579fce76b37e4e93b7605022da52e6ccc26fd2"
+  },
+  "originalChecksums" : {
+    "sha256" : "f2ca1bb6c7e907d06dafe4687e579fce76b37e4e93b7605022da52e6ccc26fd2"
+  },
+  "uri" : "http://localhost:8081/artifactory/myapp-local/developer-test/test.txt"
+}
+HTTP-код: 201
+```
+Код 201, значит загрузка прошла.
+
+```
+(base) irinauvarova@Mac artifactory-lab-students % curl -u developer:59396Iii! -X DELETE \
+  -w "\nHTTP-код: %{http_code}\n" \
+  http://localhost:8081/artifactory/myapp-local/developer-test/test.txt
+{
+  "errors" : [ {
+    "status" : 403,
+    "message" : "Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under 'myapp-local/developer-test/test.txt' (user: 'developer' needs DELETE permission)."
+  } ]
+}
+HTTP-код: 403
+
+```
+Удаление запрещено. 
+
+
+**Почему CI-пользователю не дают право удалять:** принцип наименьших привилегий. CI-учётной записи нужно только публиковать артефакты; право Delete/Overwrite позволяет удалять или перезаписывать уже опубликованное. При утечке учётных данных CI злоумышленник не сможет подменить или удалить существующие артефакты, что защищает целостность цепочки поставок.
+
+## Pro 5. Секреты: убираем пароль из скриптов
+Что делаем: избавляемся от пароля в открытом виде в файлах.
+
+Проверка запуска с переменной:
+```
+irinauvarova@Mac task06-build-app % export ART_PASSWORD='тут_был_пароль'                                
+./publish.sh 1.2.0
+Опубликовано: myapp-local/myapp/1.2.0/myapp-1.2.0.tar.gz
+```
+Настройка netrc, проверка работы:
+```
+(base) irinauvarova@Mac task06-build-app % cat > ~/.netrc <<EOF
+machine localhost
+login admin
+password тут_живёт_пароль
+EOF
+chmod 600 ~/.netrc
+(base) irinauvarova@Mac task06-build-app % curl -n http://localhost:8081/artifactory/api/repositories
+[ {
+  "key" : "example-repo-local",
+  "description" : "Example artifactory repository",
+  "type" : "LOCAL",
+  "url" : "http://localhost:8081/artifactory/example-repo-local",
+  "packageType" : "Generic"
+}, {
+  "key" : "myapp-local",
+  "description" : "",
+  "type" : "LOCAL",
+  "url" : "http://localhost:8081/artifactory/myapp-local",
+  "packageType" : "Generic"
+} ]%     
+```   
+
+**Какой способ выбрала бы для CI-сервера и почему:** для CI-сервера выбрала бы **переменную окружения** (Способ 1). В CI секреты обычно передаются через переменные окружения или секреты CI-системы (GitHub Actions Secrets, GitLab CI Variables и т.п.), а не через файлы в домашнем каталоге. Переменные окружения не попадают в репозиторий, их можно централизованно управлять и ротировать, а также ограничивать доступ к ним на уровне CI-системы. `~/.netrc` удобен для локальной работы, но в CI он требует создания файла на агенте, что менее безопасно и хуже управляется.
+
+## Pro 6. Remote-репозиторий: кэш для внешнего мира
+
+Что делаем: подключаем Maven Central через Artifactory и смотрим, как работает кэширование.
+
+Время 1й и 2й загрузки:
+```
+(base) irinauvarova@Mac ~ % time curl -s -u admin:4467844Ira -o /dev/null \
+  http://localhost:8081/artifactory/maven-central/junit/junit/4.13.2/junit-4.13.2.jar
+curl -s -u admin:4467844Ira -o /dev/null   0,02s user 0,02s system 1% cpu 2,189 total
+(base) irinauvarova@Mac ~ % time curl -s -u admin:4467844Ira -o /dev/null \
+  http://localhost:8081/artifactory/maven-central/junit/junit/4.13.2/junit-4.13.2.jar
+curl -s -u admin:4467844Ira -o /dev/null   0,02s user 0,02s system 27% cpu 0,133 total
+```
+Скриншот кэша в дереве:
+
+![Скриншот](images/pro6.png)
+
+Ключевое различие между remote и local-репозиторием в Artifactory заключается в направлении потока артефактов и правах на запись: local-репозиторий — это место, куда загружаем, remote-репозиторий — это место, откуда скачиваем.
+
+## Pro 7. Virtual-репозиторий: один URL поверх всего
+Что делаем: объединяем local и remote под одним адресом.
+
+Cкачиваем внешний пакет через virtual:
+```
+irinauvarova@Mac artifactory-lab-students % curl -s -u admin:пароль -o /dev/null -w "%{http_code}\n" \
+  http://localhost:8081/artifactory/myapp-all/junit/junit/4.13.2/junit-4.13.2.jar
+200
+```
+Если в local и remote лежит файл с одинаковым путём, virtual-репозиторий вернёт файл из того репозитория, который стоит первым в списке. Порядок важен для безопасности, потому что при атаке dependency confusion злоумышленник публикует в публичном репозитории артефакт с именем внутреннего пакета и более высокой версией. Если remote стоит первым, сборка скачает вредоносный артефакт вместо внутреннего. Поэтому local-репозитории должны стоять первыми — тогда Artifactory сначала проверит внутренние артефакты и не позволит внешнему репозиторию подменить их.
+
+</details>
