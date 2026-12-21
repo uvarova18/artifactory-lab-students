@@ -3,6 +3,6 @@
 # ВПИШИТЕ пароль и название поля для grep:
 PASSWORD="____"
 
-curl -s -u admin:$PASSWORD \
+curl -s -u admin:4467844Ira \
   http://localhost:8081/artifactory/api/storage/myapp-local/myapp/1.0.0/myapp-1.0.0.tar.gz \
-  | grep "____" | cut -d'"' -f4 | sort -u
+  | grep "sha256" | cut -d'"' -f4 | sort -u
